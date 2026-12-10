@@ -1,0 +1,153 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PhishGuard | URL Security Analyzer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header>
+    <div class="brand">
+        <span class="logo">PG</span>
+        <div>
+            <h1>PhishGuard</h1>
+            <p>URL Security Intelligence</p>
+        </div>
+    </div>
+    <span class="status">● Analysis Engine Ready</span>
+</header>
+
+<main>
+    <section class="hero">
+        <span class="eyebrow">WEB SECURITY TOOL</span>
+        <h2>Know what's behind<br><span>the link.</span></h2>
+        <p>Analyze suspicious URLs and understand the indicators
+            that may signal phishing or malicious activity.</p>
+    </section>
+
+    <section class="scanner">
+        <label for="urlInput">Enter a website URL</label>
+        <div class="input-row">
+            <input id="urlInput" type="text"
+                   placeholder="https://example.com">
+            <button id="scanButton" onclick="scanURL()">Analyze URL ↗</button>
+        </div>
+        <p class="hint">This tool uses heuristic indicators. It does not guarantee a website is safe.</p>
+    </section>
+
+    <section id="result" class="result hidden">
+        <h3>Analysis Result</h3>
+        <div class="score-box">
+            <span id="score">0</span>
+            <span>/100 Risk Score</span>
+        </div>
+        <h4 id="category"></h4>
+        <p id="hostname"></p>
+        <ul id="findings"></ul>
+    </section>
+
+    <section class="history">
+        <div class="section-heading">
+            <h3>Recent Analysis</h3>
+            <span>Last 20 scans</span>
+        </div>
+        <div id="historyList">
+            <p class="hint">Your scan history will appear here.</p>
+        </div>
+    </section>
+</main>
+
+<footer>
+    <p>PhishGuard · Educational Cybersecurity Project</p>
+</footer>
+
+<script>
+    async function scanURL() {
+        const input = document.getElementById("urlInput");
+        const button = document.getElementById("scanButton");
+        const resultBox = document.getElementById("result");
+        const url = input.value.trim();
+
+        if (!url) {
+            alert("Please enter a URL first.");
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Analyzing...";
+
+        try {
+            const response = await fetch("/api/scan", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({url: url})
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                alert(data.error || "Could not analyze URL.");
+                return;
+            }
+
+            document.getElementById("score").textContent = data.score;
+            document.getElementById("category").textContent = data.category;
+            document.getElementById("hostname").textContent = data.hostname;
+
+            const findings = document.getElementById("findings");
+            findings.replaceChildren();
+
+            data.findings.forEach(function(item) {
+                const li = document.createElement("li");
+                li.textContent = item;
+                findings.appendChild(li);
+            });
+
+            resultBox.classList.remove("hidden");
+            await loadHistory();
+
+        } catch (error) {
+            alert("Could not connect to the server. Is app.py running?");
+        } finally {
+            button.disabled = false;
+            button.textContent = "Analyze URL ↗";
+        }
+    }
+
+    async function loadHistory() {
+        const response = await fetch("/api/history");
+        const data = await response.json();
+        const list = document.getElementById("historyList");
+        list.replaceChildren();
+
+        if (data.length === 0) {
+            list.textContent = "No scans yet.";
+            return;
+        }
+
+        data.forEach(function(item) {
+            const row = document.createElement("div");
+            row.className = "history-row";
+
+            const domain = document.createElement("span");
+            domain.textContent = item.hostname;
+
+            const category = document.createElement("span");
+            category.textContent = item.category;
+
+            const score = document.createElement("span");
+            score.textContent = item.score + "/100";
+
+            row.append(domain, category, score);
+            list.appendChild(row);
+        });
+    }
+
+    loadHistory();
+</script>
+
+</body>
+</html>
